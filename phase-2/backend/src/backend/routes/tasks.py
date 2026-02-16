@@ -3,8 +3,7 @@ Task routes for CRUD operations.
 """
 from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, and_, or_
+from sqlmodel import Session, select, and_, or_
 from uuid import UUID
 
 from backend.database import get_session
@@ -21,7 +20,7 @@ router = APIRouter()
 async def get_tasks(
     user_id: str,
     current_user: str = Depends(get_current_user),
-    session: AsyncSession = Depends(get_session),
+    session: Session = Depends(get_session),
     # Query parameters for filtering
     status: Optional[str] = Query(None, description="Filter by status: pending or completed"),
     priority: Optional[Priority] = Query(None, description="Filter by priority"),
@@ -69,7 +68,7 @@ async def get_tasks(
         query = query.order_by(sort_field.desc())
 
     # Execute query
-    result = await session.execute(query)
+    result = session.execute(query)
     tasks = result.scalars().all()
 
     return TaskListResponse.from_tasks(tasks)
@@ -80,7 +79,7 @@ async def get_task(
     user_id: str,
     task_id: UUID,
     current_user: str = Depends(get_current_user),
-    session: AsyncSession = Depends(get_session)
+    session: Session = Depends(get_session)
 ):
     """
     Get a specific task by ID.
@@ -97,7 +96,7 @@ async def get_task(
             Task.user_id == user_id
         )
     )
-    result = await session.execute(query)
+    result = session.execute(query)
     task = result.scalar_one_or_none()
 
     if not task:
@@ -114,7 +113,7 @@ async def create_task(
     user_id: str,
     task_data: TaskCreate,
     current_user: str = Depends(get_current_user),
-    session: AsyncSession = Depends(get_session)
+    session: Session = Depends(get_session)
 ):
     """
     Create a new task for the authenticated user.
@@ -136,8 +135,8 @@ async def create_task(
 
     # Add to database
     session.add(task)
-    await session.commit()
-    await session.refresh(task)
+    session.commit()
+    session.refresh(task)
 
     return TaskDetailResponse.from_task(task)
 
@@ -148,7 +147,7 @@ async def update_task(
     task_id: UUID,
     task_data: TaskUpdate,
     current_user: str = Depends(get_current_user),
-    session: AsyncSession = Depends(get_session)
+    session: Session = Depends(get_session)
 ):
     """
     Update an existing task.
@@ -165,7 +164,7 @@ async def update_task(
             Task.user_id == user_id
         )
     )
-    result = await session.execute(query)
+    result = session.execute(query)
     task = result.scalar_one_or_none()
 
     if not task:
@@ -192,8 +191,8 @@ async def update_task(
     from datetime import datetime
     task.updated_at = datetime.utcnow()
 
-    await session.commit()
-    await session.refresh(task)
+    session.commit()
+    session.refresh(task)
 
     return TaskDetailResponse.from_task(task)
 
@@ -203,7 +202,7 @@ async def toggle_complete(
     user_id: str,
     task_id: UUID,
     current_user: str = Depends(get_current_user),
-    session: AsyncSession = Depends(get_session)
+    session: Session = Depends(get_session)
 ):
     """
     Toggle task completion status.
@@ -220,7 +219,7 @@ async def toggle_complete(
             Task.user_id == user_id
         )
     )
-    result = await session.execute(query)
+    result = session.execute(query)
     task = result.scalar_one_or_none()
 
     if not task:
@@ -236,8 +235,8 @@ async def toggle_complete(
     from datetime import datetime
     task.updated_at = datetime.utcnow()
 
-    await session.commit()
-    await session.refresh(task)
+    session.commit()
+    session.refresh(task)
 
     return TaskDetailResponse.from_task(task)
 
@@ -247,7 +246,7 @@ async def delete_task(
     user_id: str,
     task_id: UUID,
     current_user: str = Depends(get_current_user),
-    session: AsyncSession = Depends(get_session)
+    session: Session = Depends(get_session)
 ):
     """
     Delete a task.
@@ -264,7 +263,7 @@ async def delete_task(
             Task.user_id == user_id
         )
     )
-    result = await session.execute(query)
+    result = session.execute(query)
     task = result.scalar_one_or_none()
 
     if not task:
@@ -274,8 +273,8 @@ async def delete_task(
         )
 
     # Delete task
-    await session.delete(task)
-    await session.commit()
+    session.delete(task)
+    session.commit()
 
     # No content returned for DELETE
     return

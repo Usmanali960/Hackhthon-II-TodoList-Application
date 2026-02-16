@@ -2,8 +2,7 @@
 Profile routes for user information and task statistics.
 """
 from fastapi import APIRouter, Depends, HTTPException, status
-from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func
+from sqlmodel import Session, select, func
 
 from backend.database import get_session
 from backend.middleware.auth import get_current_user, verify_user_ownership
@@ -17,7 +16,7 @@ router = APIRouter()
 async def get_profile(
     user_id: str,
     current_user: str = Depends(get_current_user),
-    session: AsyncSession = Depends(get_session)
+    session: Session = Depends(get_session)
 ):
     """
     Get user profile information and task statistics.
@@ -41,7 +40,7 @@ async def get_profile(
         func.count(Task.id).filter(Task.completed == False)
     ).where(Task.user_id == user_id)
 
-    result = await session.execute(count_query)
+    result = session.execute(count_query)
     total, completed, pending = result.first()
 
     return UserProfileResponse(

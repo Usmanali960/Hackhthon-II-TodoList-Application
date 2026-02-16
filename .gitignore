@@ -24,6 +24,15 @@ uv.lock
 .env.local
 .env.*.local
 
+# extra
+phase-3
+phase-2
+004-frontend-auth
+005-fastapi-backend
+006-frontend-design
+007-agents-mcp
+008-chatkit-integration
+
 # IDE
 .vscode/
 .idea/

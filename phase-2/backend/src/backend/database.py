@@ -1,16 +1,17 @@
 """
 Database connection module for Neon PostgreSQL.
-Uses SQLModel with asyncpg for async operations.
+Uses SQLModel with psycopg2 for synchronous operations (Windows-compatible).
 """
-from sqlmodel import SQLModel, create_engine
-from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, create_async_engine
+import sqlalchemy
+from sqlmodel import SQLModel, create_engine, Session
 from sqlalchemy.orm import sessionmaker
 from backend.config import settings
+import re
 
 
-# Create async engine for asyncpg
-# Remove query parameters and convert to asyncpg URL
-db_url = settings.database_url.replace("postgresql://", "postgresql+asyncpg://")
+# Create sync engine for psycopg2
+# Remove query parameters and convert to sync URL
+db_url = settings.database_url.replace("postgresql://", "postgresql+psycopg2://")
 if "?" in db_url:
     db_url = db_url.split("?")[0]
 
@@ -18,11 +19,10 @@ if "?" in db_url:
 # This handles connection caching on Neon's side, avoiding InvalidCachedStatementError
 if "-pooler" not in db_url and ".neon.tech" in db_url:
     # Add -pooler to the hostname: ep-xxx.region.neon.tech -> ep-xxx-pooler.region.neon.tech
-    import re
     db_url = re.sub(r'(ep-[^.]+)(\.)', r'\1-pooler\2', db_url)
 
-# Now we can use standard pooling since Neon pooler handles the caching
-engine = create_async_engine(
+# Create sync engine
+engine = create_engine(
     db_url,
     echo=settings.debug,
     pool_pre_ping=True,
@@ -30,40 +30,44 @@ engine = create_async_engine(
 )
 
 
-# Create async session factory
-async_session_factory = sessionmaker(
+# Create session factory
+session_factory = sessionmaker(
     engine,
-    class_=AsyncSession,
     expire_on_commit=False
 )
 
 
-async def get_session() -> AsyncSession:
+def get_session():
     """
     Dependency for FastAPI routes to get database session.
-    Yields AsyncSession and closes it after use.
+    Yields Session and closes it after use.
     """
-    async with async_session_factory() as session:
-        try:
-            yield session
-        finally:
-            await session.close()
+    session = session_factory()
+    try:
+        yield session
+    finally:
+        session.close()
 
 
-async def init_db():
+def session_factory():
     """
-    Initialize database - create all tables.
-    Call this on application startup.
+    Factory function that returns a session context manager.
+    Can be used directly: with session_factory() as session:
     """
-    async with engine.begin() as conn:
-        # Create tables if they don't exist (don't drop in debug mode to persist data)
-        await conn.run_sync(SQLModel.metadata.create_all)
-    print("✅ Database initialized")
+    return Session(engine)
 
 
-async def close_db():
+def init_db():
+    """
+    Initialize database - tables already exist in Neon PostgreSQL.
+    Connection will be verified on first request.
+    """
+    print("[OK] Database engine initialized (connection will be verified on first request)")
+
+
+def close_db():
     """
     Close database connections.
     Call this on application shutdown.
     """
-    await engine.dispose()
+    engine.dispose()

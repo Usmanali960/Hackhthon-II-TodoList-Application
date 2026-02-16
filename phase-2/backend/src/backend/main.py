@@ -19,14 +19,14 @@ async def lifespan(app: FastAPI):
     Lifespan context manager for startup and shutdown events.
     """
     # Startup
-    await init_db()
-    print("✅ Database initialized")
+    init_db()
+    print("Database initialized successfully")
 
     yield
 
     # Shutdown
-    await close_db()
-    print("✅ Database connections closed")
+    close_db()
+    print("Database connections closed successfully")
 
 
 # Create FastAPI application
