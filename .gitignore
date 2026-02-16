@@ -23,6 +23,7 @@ uv.lock
 .env
 .env.local
 .env.*.local
+.env.example
 
 # extra
 phase-3
